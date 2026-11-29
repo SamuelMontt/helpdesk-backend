@@ -24,7 +24,9 @@ public class Ticket {
     private String prioridade;       // "BAIXA", "MEDIA", "ALTA"
 
     @Column(columnDefinition = "TEXT")
-    private String sugestaoResposta; // solução que a IA vai sugerir
+    private String sugestaoUsuario; // solução que a IA vai sugerir para o usuario
+    @Column(columnDefinition = "TEXT")
+    private String sugestaoSuporte; // mesma coisa so que pro suporte
 
     private String status = "ABERTO"; // Todo chamado nasce com status "ABERTO"
 
@@ -76,12 +78,20 @@ public class Ticket {
         return prioridade;
     }
 
-    public void setSugestaoResposta(String sr){
-        this.sugestaoResposta = sr;
+    public void setSugestaoUsuario(String sU){
+        this.sugestaoUsuario = sU;
     }
 
-    public String getSugestaoResposta(){
-        return sugestaoResposta;
+    public String getSugestaoUsuario(){
+        return sugestaoUsuario;
+    }
+
+    public void setSugestaoSuporte(String sS) {
+        this.sugestaoSuporte = sS;
+    }
+
+    public String getSugestaoSuporte(){
+        return sugestaoSuporte;
     }
 
     public void setStatus(String t){
