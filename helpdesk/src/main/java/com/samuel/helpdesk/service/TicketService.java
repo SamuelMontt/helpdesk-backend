@@ -5,32 +5,39 @@ import com.samuel.helpdesk.repository.TicketRepository;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class TicketService {
 
     private final TicketRepository bancoDeDados;
+    private final GeminiService geminiService;
 
 
-    //para injetar o BD(H2) do respositório dentro do Service
-    public TicketService(TicketRepository bancoDeDados) {
+    //para injetar o BD(H2) do respositório dentro do Service e tambem integrar a IA
+    public TicketService(TicketRepository bancoDeDados, GeminiService geminiService) {
         this.bancoDeDados = bancoDeDados;
+        this.geminiService = geminiService;
     }
 
-    // 1. Criar e salvar um chamado novo
+    // 1. Criar e salvar um chamado novo com regras de negócio
     public Ticket criarChamado(@NonNull Ticket novoChamado) {
-        if (novoChamado.getCategoria() == null) {
-            novoChamado.setCategoria("GERAL");
-        }
-        if (novoChamado.getPrioridade() == null) {
-            novoChamado.setPrioridade("MEDIA");
-        }
-        if (novoChamado.getSugestaoResposta() == null) {
-            novoChamado.setSugestaoResposta("Aguardando análise técnica.");
-        }
+        // Regras de negócio obrigatórias na abertura
+        novoChamado.setStatus("ABERTO");
+        novoChamado.setDataCriacao(LocalDateTime.now());
 
-        // Salva no banco e devolve o chamado já com o ID gerado
+        // IA faz a triagem completa com base apenas no título e na descrição
+        GeminiService.ResultadoAnaliseIA analise = geminiService.analisarChamado(
+                novoChamado.getTitulo(),
+                novoChamado.getDescricao()
+        );
+
+        novoChamado.setCategoria(analise.categoria());
+        novoChamado.setPrioridade(analise.prioridade());
+        novoChamado.setSugestaoUsuario(analise.sugestaoUsuario());
+        novoChamado.setSugestaoSuporte(analise.sugestaoSuporte());
+
         return bancoDeDados.save(novoChamado);
     }
 
