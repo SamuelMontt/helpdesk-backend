@@ -3,7 +3,9 @@ package com.samuel.helpdesk.service;
 import com.samuel.helpdesk.model.Ticket;
 import com.samuel.helpdesk.repository.TicketRepository;
 import org.jspecify.annotations.NonNull;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,6 +40,10 @@ public class TicketService {
         novoChamado.setSugestaoUsuario(analise.sugestaoUsuario());
         novoChamado.setSugestaoSuporte(analise.sugestaoSuporte());
 
+        if (novoChamado.getSolicitante() == null || novoChamado.getSolicitante().isBlank()){
+            novoChamado.setSolicitante("Ana");
+        }
+
         return bancoDeDados.save(novoChamado);
     }
 
@@ -55,8 +61,34 @@ public class TicketService {
     // 4. Mudar o status de um chamado (ex: de "ABERTO" para "FECHADO")
     public Ticket atualizarStatusDoChamado(Long idDoChamado, String novoStatus) {
         Ticket chamadoEncontrado = buscarChamadoPorId(idDoChamado);
-        chamadoEncontrado.setStatus(novoStatus.toUpperCase());
+        String statusFormatado = novoStatus.toUpperCase();
+        chamadoEncontrado.setStatus(statusFormatado);
+
+        if ("FECHADO".equals(statusFormatado)
+                && (chamadoEncontrado.getAtendente() == null || chamadoEncontrado.getAtendente().isBlank())) {
+            chamadoEncontrado.setAtendente("Thiago");
+        }
 
         return bancoDeDados.save(chamadoEncontrado);
+    }
+
+    // 5. Metodo pro atendente assumir o chamado
+    public Ticket assumirChamado(Long id, String atendente){
+        Ticket ticket = buscarChamadoPorId(id);
+        ticket.setAtendente((atendente == null || atendente.isBlank() ? "Thiago" : atendente));
+        ticket.setStatus("EM_ANDAMENTO");
+        return bancoDeDados.save(ticket);
+    }
+
+    public Ticket avaliarChamado(Long id, Integer nota){
+        Ticket ticket = buscarChamadoPorId(id);
+        if (!"FECHADO".equalsIgnoreCase(ticket.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Só é possível avaliar um chamado fechado");
+        }
+        if (nota == null || nota < 1 || nota > 5) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A avaliação deve ser entre 1 e 5");
+        }
+        ticket.setAvaliacao(nota);
+        return bancoDeDados.save(ticket);
     }
 }

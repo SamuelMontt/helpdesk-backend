@@ -1,173 +1,130 @@
-# 🛠️ Helpdesk com Triagem Inteligente (Spring Boot + Gemini)
 
-API de um sistema de chamados de suporte de TI feita em **Java 21** e **Spring Boot**, integrada com a API do **Google Gemini (`gemini-3.8-flash`)**.
+# 🛠️ Helpdesk Full-Stack com Triagem por IA (Spring Boot + React)
 
-A ideia aqui foi ir além de um CRUD comum de chamados: quando alguém abre um ticket informando apenas o título e a descrição do problema, o próprio back-end envia essas informações para a IA analisar e já devolve o chamado classificado por **categoria** e **prioridade**, além de gerar **duas dicas diferentes**:
-
-- **Uma orientação simples para o usuário:** tentar resolver ou adiantar algo sozinho.
-- **Uma análise mais técnica para o suporte:** explicando o que foi instruído ao usuário e indicando possíveis verificações técnicas.
+Aplicação **Helpdesk Full-Stack** desenvolvida para portfólio, unindo back-end em **Spring Boot (Java 21)**, persistência relacional em nuvem no **PostgreSQL (Supabase)**, triagem inteligente com **Gemini API (`gemini-3.5-flash-lite`)** e front-end em **React**, com simulação de personas (**Ana** como Funcionária e **Thiago** como Suporte) para facilitar testes rápidos em entrevistas e avaliações técnicas.
 
 ---
 
-## 💡 O que o sistema faz na prática
+## ✨ Funcionalidades e Regras de Negócio
 
-### Criação de chamado com IA (`POST /chamados`)
+- **Triagem Automática com IA (`gemini-3.5-flash-lite`):** Na abertura do chamado, a IA analisa título e descrição para preencher automaticamente:
+  - `categoria`
+  - `prioridade` (`BAIXA`, `MEDIA`, `ALTA`)
+  - `sugestaoUsuario` (orientação inicial para o solicitante)
+  - `sugestaoSuporte` (diagnóstico/direcionamento técnico para o atendimento)
 
-- O front-end envia apenas `titulo` e `descricao`.
-- O servidor força o status inicial como `ABERTO`.
-- A data e a hora de criação são registradas automaticamente.
-- O Gemini analisa o problema e preenche:
-    - `categoria`
-    - `prioridade`
-    - `sugestaoUsuario`
-    - `sugestaoSuporte`
+- **Alternância de Personas (Ana vs. Thiago):** Permite alternar entre a visão da **Funcionária (Ana)** e do **Suporte (Thiago)** na interface para simular o ciclo completo do chamado sem fricção.
 
-**Modo de segurança (Fallback):** se a chave da API não estiver configurada na máquina ou a chamada ao Gemini falhar, o sistema não quebra. O chamado é criado normalmente com valores padrão (`GERAL` / `MEDIA`).
+- **Fluxo de Atendimento:**
+  - Chamados nascem com status `ABERTO`, `dataCriacao` registrada e `solicitante` padrão (`"Ana"` quando não informado).
+  - O suporte pode **assumir** o chamado (`EM_ANDAMENTO`, registrando `atendente` como `"Thiago"`).
+  - O status pode ser atualizado (ex.: `FECHADO`).
 
-### Listagem e busca
+- **Avaliação Pós-Fechamento:** A avaliação (`1` a `5`) é permitida **somente** quando o chamado está com status `FECHADO` (validada tanto na regra de negócio do back-end quanto na interface).
 
-- `GET /chamados`: consulta todos os chamados.
-- `GET /chamados/{id}`: consulta os detalhes de um chamado específico.
-
-### Atualização de status
-
-- `PATCH /chamados/{id}/status`: permite alterar o andamento do chamado.
-
-Status disponíveis:
-
-- `ABERTO`
-- `EM_ANDAMENTO`
-- `FECHADO`
-
-### Swagger UI integrado
-
-Permite testar todos os endpoints diretamente no navegador, sem precisar montar requisições manualmente.
+- **Persistência em Nuvem:** Dados armazenados no **PostgreSQL via Supabase** com Spring Data JPA / Hibernate (`ddl-auto=update`).
 
 ---
 
-## 🧰 Stack utilizada
+## 🧱 Stack Tecnológica
 
-- **Java 21**
-- **Spring Boot 4.2.0**
-- Spring WebMVC
-- Spring Data JPA
-- Spring Validation
-- RestClient (para consumir a API do Google Gemini)
-- H2 Database (banco em memória para rodar e testar rapidamente)
-- Springdoc OpenAPI (Swagger UI)
-- Google Gemini API (`gemini-3.8-flash`)
+- **Back-end:** Java 21, Spring Boot (WebMVC, Data JPA, Validation), Springdoc OpenAPI (Swagger UI)
+- **Banco de Dados:** PostgreSQL (hospedado no Supabase)
+- **Inteligência Artificial:** Google Gemini API (`gemini-3.5-flash-lite`)
+- **Front-end:** React
 
 ---
 
-## ▶️ Como rodar na sua máquina
+## 🗄️ Modelo de Dados (`Ticket`)
 
-### 1. Clone o repositório
+A entidade `Ticket` mapeia a tabela `tickets` com os seguintes campos principais:
 
-```bash
-git clone https://github.com/SamuelMontt/helpdesk.git
-cd helpdesk
+| Campo | Tipo | Descrição |
+| :--- | :--- | :--- |
+| `id` | `Long` | Chave primária gerada automaticamente |
+| `titulo` | `String` | Título do chamado (obrigatório) |
+| `descricao` | `String` (`TEXT`) | Descrição detalhada do problema (obrigatória) |
+| `categoria` | `String` | Categoria definida pela IA |
+| `prioridade` | `String` | Prioridade definida pela IA (`BAIXA`, `MEDIA`, `ALTA`) |
+| `sugestaoUsuario` | `String` (`TEXT`) | Sugestão gerada pela IA para o usuário |
+| `sugestaoSuporte` | `String` (`TEXT`) | Sugestão gerada pela IA para o suporte |
+| `status` | `String` | Estado atual do chamado (ex.: `ABERTO`, `EM_ANDAMENTO`, `FECHADO`) |
+| `dataCriacao` | `LocalDateTime` | Data e hora da criação |
+| `solicitante` | `String` | Quem abriu o chamado (padrão: `"Ana"`) |
+| `atendente` | `String` | Quem assumiu/atendeu o chamado (ex.: `"Thiago"`) |
+| `avaliacao` | `Integer` | Nota de `1` a `5` (apenas após `FECHADO`) |
+
+---
+
+## 🔌 Principais Endpoints da API (`/chamados`)
+
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `POST` | `/chamados` | Cria um novo chamado, executa a triagem via IA e salva no banco (`201 Created`). |
+| `GET` | `/chamados` | Lista todos os chamados cadastrados (`200 OK`). |
+| `GET` | `/chamados/{id}` | Busca um chamado específico por ID (`200 OK`). |
+| `PATCH` | `/chamados/{id}/status?novoStatus=FECHADO` | Atualiza o status do chamado (`200 OK`). |
+| `PATCH` | `/chamados/{id}/assumir?atendente=Thiago` | Atribui o atendente e move o chamado para `EM_ANDAMENTO` (`200 OK`). |
+| `PATCH` | `/chamados/{id}/avaliar?nota=5` | Registra a nota (`1`–`5`) se o chamado estiver `FECHADO` (`200 OK` ou `400 Bad Request`). |
+
+> Com o servidor rodando em `http://localhost:8080`, a documentação interativa fica disponível em `/swagger-ui.html` (ou `/swagger-ui/index.html`).
+
+---
+
+## ⚙️ Configuração e Execução Local
+
+### 1. Variáveis de Ambiente
+
+Configure as variáveis de ambiente antes de iniciar a aplicação Spring Boot (por exemplo, em *Run > Edit Configurations > Environment variables* no IntelliJ):
+
+```env
+DB_URL=jdbc:postgresql://<HOST_DO_SUPABASE>:<PORTA>/postgres?sslmode=require
+DB_USERNAME=<USUARIO_DO_BANCO>
+DB_PASSWORD=<SENHA_DO_BANCO>
+GEMINI_API_KEY=<SUA_CHAVE_DO_GEMINI>
 ```
 
-### 2. Configure sua chave do Gemini
+**Observação sobre o Supabase:** Caso utilize o pooler do Supabase na porta `6543`, inclua `&prepareThreshold=0` na `DB_URL` e use o usuário no formato `postgres.<project-ref>`.
 
-Por segurança, minha chave de API não vai para o GitHub.
+### 2. Rodando o Back-end
 
-Se você rodar o projeto sem configurar uma chave, ele vai funcionar normalmente, mas utilizará o modo padrão (fallback `GERAL` / `MEDIA`).
-
-Para ver a triagem com IA funcionando de verdade:
-
-1. Crie uma chave gratuita no [Google AI Studio](https://aistudio.google.com/).
-2. Adicione a variável de ambiente `GEMINI_API_KEY` na sua máquina ou na sua IDE.
-
-**IntelliJ IDEA:**
-
-Acesse `Run > Edit Configurations... > Environment variables` e adicione:
-
-```text
-GEMINI_API_KEY=sua_chave_aqui
-```
-
-**PowerShell (Windows):**
-
-```powershell
-$env:GEMINI_API_KEY="sua_chave_aqui"
-```
-
-**Linux / macOS:**
-
-```bash
-export GEMINI_API_KEY="sua_chave_aqui"
-```
-
-### 3. Inicie a aplicação
-
-Entre na pasta do projeto e rode:
+Na raiz do projeto, execute:
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Ou execute diretamente pela classe `HelpdeskApplication.java` no IntelliJ IDEA ou Eclipse.
+No Windows, utilize:
 
-### 4. Acesse o Swagger
-
-Quando a aplicação estiver rodando, abra o navegador e acesse:
-
-[http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
-
----
-
-## 📌 Endpoints principais
-
-| Método | Rota | O que faz |
-|---|---|---|
-| `POST` | `/chamados` | Cria um chamado com triagem inteligente |
-| `GET` | `/chamados` | Lista todos os chamados |
-| `GET` | `/chamados/{id}` | Busca um chamado específico pelo ID |
-| `PATCH` | `/chamados/{id}/status?novoStatus=FECHADO` | Atualiza o status do chamado |
-
----
-
-## 📥 Exemplo de envio no POST /chamados
-
-**Requisição JSON:**
-
-```json
-{
-  "titulo": "Não consigo acessar o sistema financeiro",
-  "descricao": "Aparece erro 403 ao tentar entrar com meu login da empresa."
-}
+```powershell
+.\mvnw.cmd spring-boot:run
 ```
 
-O front-end precisa enviar apenas o título e a descrição. As demais informações são preenchidas pelo back-end.
+Ou execute diretamente pela classe `HelpdeskApplication` na IDE.
 
----
+### 3. Rodando o Front-end
 
-## 📤 Exemplo de resposta (201 Created)
+Na pasta do projeto React, instale as dependências e inicie o servidor de desenvolvimento:
 
-```json
-{
-  "id": 1,
-  "titulo": "Não consigo acessar o sistema financeiro",
-  "descricao": "Aparece erro 403 ao tentar entrar com meu login da empresa.",
-  "status": "ABERTO",
-  "categoria": "ACESSO",
-  "prioridade": "MEDIA",
-  "sugestaoUsuario": "Verifique se sua senha de rede não expirou recentemente e tente acessar em uma aba anônima.",
-  "sugestaoSuporte": "Erro 403 indica bloqueio de permissão ou token expirado. O usuário foi orientado a validar expiração de senha e testar em aba anônima. Conferir permissões no AD/IAM.",
-  "dataCriacao": "2026-11-29T19:56:16.1968991"
-}
+```bash
+npm install
+npm run dev
 ```
 
 ---
 
-## ⚠️ Observações rápidas
-a
-- **Banco de dados:** como o banco utilizado é o H2 em memória, todos os chamados cadastrados são apagados quando o servidor é reiniciado.
-- **Tempo de resposta:** a chamada `POST /chamados` pode demorar alguns segundos, pois aguarda a análise do Gemini antes de salvar e devolver o ticket.
-- **Chave de API:** não compartilhe sua chave do Gemini nem a envie para o GitHub. Utilize variáveis de ambiente para configurá-la.
-- **Fallback:** o sistema continua funcionando mesmo sem a chave de API, utilizando os valores padrão `GERAL` / `MEDIA`.
+## 📌 Status do Projeto
+
+- [x] Entidade `Ticket` com solicitante, atendente e avaliacao
+- [x] Endpoints de criação, listagem, busca, status, assumir e avaliar
+- [x] Integração com Gemini API (`gemini-3.5-flash-lite`) e CORS liberado para desenvolvimento
+- [x] Migração de H2 para PostgreSQL no Supabase
+- [ ] Ajustes finais de UI/fluxo com personas (Ana / Thiago) e deploy
 
 ---
 
-Feito por **Samuel Montt** 🚀
+## 👨‍💻 Autor
+
+Feito por **Samuel Monteiro**.
+
+[LinkedIn](https://www.linkedin.com/)
